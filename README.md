@@ -1,145 +1,234 @@
 # muse-lg-thinq
 
-Integração da **Sônia (Muse)** com o ar-condicionado LG do Victor pela API
-oficial **LG ThinQ Connect** — a mesma nuvem do app LG ThinQ, autenticada com
-um Personal Access Token (PAT) da conta dele.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-Com isso a Sônia consegue, pelo WhatsApp: ver a temperatura do quarto, ligar e
-desligar o ar, mudar temperatura alvo, modo (frio/seco/ventilador/aquecer),
-velocidade do ventilador e o modo eco, e vigiar o tempo restante do filtro.
+Control an **LG air conditioner** from **Muse** (Meta's personal AI agent)
+through the official **LG ThinQ Connect** API — the same cloud behind the
+LG ThinQ app, authenticated with a Personal Access Token (PAT) from your
+own LG account.
 
-> Estado atual: código pronto e testado com mock, **sem token real ainda**.
-> Falta o Victor criar o PAT e conectar pelo cofre do Muse (passos abaixo).
-> Nenhum comando foi enviado ao aparelho real até lá.
+Ask your agent to cool the room, and it can read the current temperature,
+turn the AC on or off, change the target temperature, mode
+(cool / dry / fan / heat / auto / air-clean), fan speed and eco mode, and
+keep an eye on the filter's remaining life.
 
-## Como funciona
+> **Status: awaiting validation on real hardware.** The code is complete
+> and covered by mock tests, but it has not yet been run against a real LG
+> account — that first real-device test is still pending. Treat it as
+> experimental until then. No command has been sent to a physical unit by
+> this project so far.
 
-- Base da API (região Américas, conta BR): `https://api-aic.lgthinq.com`
-- Endpoints usados:
-  - `GET /devices` — lista os aparelhos da conta
-  - `GET /devices/{id}/profile` — recursos/propriedades que o modelo expõe
-  - `GET /devices/{id}/state` — estado atual
-  - `POST /devices/{id}/control` — comando, corpo `{"<recurso>": {"<propriedade>": <valor>}}`
-- Headers em toda requisição: `Authorization: Bearer <PAT>`, `x-country: BR`,
-  `x-client-id` (UUID estável), `x-message-id` (novo a cada chamada),
-  `x-api-key` (chave pública fixa documentada da ThinQ Connect — não é o PAT),
-  `x-service-phase: OP` e, nos comandos, `x-conditional-control: true`.
-- Redirect é recusado em requisição autenticada; erros da LG voltam
-  estruturados (`codigo`, `mensagem`, `http_status`).
-- É **nuvem LG**: sem internet ou com a LG fora do ar, não há controle.
-  A LG não publica caminho de controle local para aparelhos ThinQ.
+## How it works
 
-Payloads de controle do ar-condicionado:
+```
+You ──chat──▶ Muse agent ──runs bin/lg_thinq.py──▶ LG ThinQ cloud ──▶ your AC
+```
 
-| Ação | Payload |
+- The helper runs **on the agent's machine**. There is nothing to host,
+  deploy or keep running: no server, no port forwarding, no always-on box.
+  When the agent needs to act, it runs the script, the script calls LG's
+  cloud over HTTPS, and LG relays the command to your AC — the same path
+  the LG ThinQ phone app uses.
+- Your AC only needs to already be registered and working in the LG ThinQ
+  app. This project does not pair hardware or join anything to Wi-Fi.
+- It is **cloud-only**: LG publishes no local control path for ThinQ
+  appliances, so control depends on your internet connection and LG's
+  service being up. Changes made with the remote or the app show up on the
+  next status read (polling, no push).
+
+## Features
+
+| Command | What it does |
 | --- | --- |
-| Ligar/desligar | `{"operation": {"airConOperationMode": "POWER_ON" \| "POWER_OFF"}}` |
-| Modo | `{"airConJobMode": {"currentJobMode": "COOL" \| "AIR_DRY" \| "FAN" \| "HEAT" \| "AUTO" \| "AIR_CLEAN"}}` |
-| Temperatura | `{"temperature": {"targetTemperature": 22, "unit": "C"}}` |
-| Ventilador | `{"airFlow": {"windStrength": "AUTO" \| "SLOW" \| "LOW" \| "MID" \| "HIGH" \| "POWER"}}` |
-| Eco | `{"powerSave": {"powerSaveEnabled": true \| false}}` |
+| `dispositivos` | List the devices on your LG account (find your AC's `device_id`) |
+| `status <device_id>` | Power, mode, current/target temperature, fan, eco, filter life |
+| `perfil <device_id>` | Resources and properties your exact model exposes |
+| `ligar` / `desligar <device_id>` | Power on / off |
+| `temperatura <device_id> 22` | Target temperature in °C |
+| `modo <device_id> cool` | `cool` · `dry` · `fan` · `heat` · `auto` · `air-clean` |
+| `ventilador <device_id> high` | `auto` · `quiet` · `low` · `medium` · `high` · `power` |
+| `eco <device_id> off` | Energy-saving mode on/off |
+| `bruto <device_id> '<json>'` | Raw control payload (advanced) |
 
-Modos e velocidades aceitos variam por modelo — confira com o comando
-`perfil` depois de conectar. Um modo que o aparelho não tem volta como erro
-da API, não é ignorado.
+Output is always JSON, so an agent can parse it reliably. Modes and fan
+speeds vary by model — check `perfil` after connecting; asking for
+something your unit doesn't have returns an API error instead of being
+silently ignored.
 
-## 1. Criar o PAT (Victor, ~2 minutos)
+## Requirements
 
-1. Acesse <https://connect-pat.lgthinq.com> e entre com a **mesma conta LG**
-   do app ThinQ onde o ar está cadastrado.
-2. Clique em **ADD NEW TOKEN** / **Create new token**.
-3. Nomeie o token (ex.: `sonia-muse`).
-4. Marque os escopos:
+- An LG air conditioner registered and working in the **LG ThinQ app**
+  (this project was built for a Brazilian account; see
+  [Other countries](#other-countries)).
+- A **Muse** agent with custom-connector support, to hold the token in its
+  secure vault. (The script can also run standalone for local debugging —
+  see [Standalone use](#standalone-use-outside-muse).)
+- Python 3.10+ — standard library only, no dependencies to install.
+
+## Setup
+
+### 1. Create a Personal Access Token (~2 minutes)
+
+1. Go to <https://connect-pat.lgthinq.com> and sign in with the **same LG
+   account** used in the ThinQ app where your AC is registered.
+2. Click **ADD NEW TOKEN** / **Create new token**.
+3. Give it a name (e.g. `muse-lg-thinq`).
+4. Tick these scopes:
    - Permission to view all devices
    - Permission to view all device statuses
    - All device control rights
-   - (opcionais) All device event subscription rights, All device push
-     notification permissions, Permission to inquiry device energy consumption
-5. Crie o token e copie. Ele é mostrado uma vez; se perder, crie outro.
+   - *(optional)* All device event subscription rights, All device push
+     notification permissions, Permission to inquiry device energy
+     consumption
+5. Create the token and copy it. It is shown once; if you lose it, just
+   create another.
 
-Observação: token criado **antes** de um aparelho entrar na conta não enxerga
-esse aparelho — se um dia trocar o ar, gere um token novo.
+> A token created **before** a device was added to the account cannot see
+> that device. If you ever replace the AC, generate a fresh token.
 
-## 2. Conectar no Muse (cofre, nunca no chat)
+### 2. Connect it to Muse (secure vault, never in chat)
 
-O PAT **nunca** vai colado no chat, em arquivo ou neste repositório. Ele é
-registrado na conexão customizada `custom.lg-thinq` do Muse pelo fluxo
-seguro de API key:
+The PAT must **never** be pasted into a chat, a file, or this repository.
+Register it as a Muse custom connection through the secure API-key flow:
 
 - provider: `lg-thinq`
 - auth scheme: `api_key`, placement: `bearer_header`
 - api hosts: `api-aic.lgthinq.com`
 
-Depois disso, o helper roda com `--auth muse` (padrão): ele recebe só um
-surrogate via `dynamic_credentials` e o Muse troca pelo PAT real apenas em
-requisição aprovada para `api-aic.lgthinq.com`.
+After that, the helper runs with `--auth muse` (the default): it only ever
+receives a surrogate credential, and Muse swaps in the real PAT solely on
+an approved request to `api-aic.lgthinq.com`.
 
-Defina também um `LG_THINQ_CLIENT_ID` estável (um UUID qualquer, não é
-segredo) para não criar um cliente novo a cada execução, e opcionalmente
-`LG_THINQ_DEVICE_ID` com o id do ar depois do primeiro `dispositivos`.
+Also set two non-secret values in the agent's environment:
 
-## 3. Comandos
+- `LG_THINQ_CLIENT_ID` — any stable UUID you generate once (identifies
+  this client to LG; not a secret)
+- `LG_THINQ_DEVICE_ID` — your AC's id, after the first `dispositivos`
+  listing (optional; lets you omit `<device_id>` from commands)
+
+### 3. First run
 
 ```bash
-# listar aparelhos da conta (descobrir o device_id do ar)
-python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py dispositivos
+# 1. list your devices and find the AC's device_id (harmless read)
+python3 bin/lg_thinq.py dispositivos
 
-# status resumido / perfil do modelo
-python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py status <device_id>
-python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py perfil <device_id>
+# 2. read its current state
+python3 bin/lg_thinq.py status <device_id>
 
-# controle
-python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py ligar <device_id>
-python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py desligar <device_id>
-python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py temperatura <device_id> 22
-python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py modo <device_id> cool   # cool|dry|fan|heat|auto|air-clean
-python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py ventilador <device_id> high  # auto|quiet|low|medium|high|power
-python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py eco <device_id> off
+# 3. only then, send a command
+python3 bin/lg_thinq.py temperatura <device_id> 22
 ```
 
-Saída sempre em JSON. Com `LG_THINQ_DEVICE_ID` definido, o `<device_id>`
-pode ser omitido.
+From then on, just ask your agent in plain language — *"cool the bedroom
+to 21"* — and it runs the helper for you.
 
-### Teste local fora do Muse (opcional)
+## Usage examples
 
-Só para depurar na sua máquina, com o PAT em variável de ambiente da sessão
-(nunca em arquivo versionado):
+```bash
+python3 bin/lg_thinq.py ligar <device_id>
+python3 bin/lg_thinq.py desligar <device_id>
+python3 bin/lg_thinq.py temperatura <device_id> 22
+python3 bin/lg_thinq.py modo <device_id> cool        # cool|dry|fan|heat|auto|air-clean
+python3 bin/lg_thinq.py ventilador <device_id> high  # auto|quiet|low|medium|high|power
+python3 bin/lg_thinq.py eco <device_id> off          # on|off
+python3 bin/lg_thinq.py perfil <device_id>           # what your model supports
+```
+
+With `LG_THINQ_DEVICE_ID` set, `<device_id>` can be omitted everywhere.
+
+### Standalone use (outside Muse)
+
+For local debugging on your own machine, pass the PAT through an
+environment variable in your shell session only — never in a versioned
+file:
 
 ```bash
 LG_THINQ_PAT=... LG_THINQ_CLIENT_ID=<uuid> \
   python3 bin/lg_thinq.py --auth env dispositivos
 ```
 
-## Testes
+## Other countries
 
-Mock completo, sem rede e sem token:
+The defaults target a Brazilian LG account: country `BR`, Americas region
+endpoint `https://api-aic.lgthinq.com`. LG hosts accounts regionally, and
+the country must match the one your LG account was created in. Use
+`--country XX` (or `LG_THINQ_COUNTRY`) for another country in the Americas;
+other regions use a different API host (`api-eic` / `api-kic`), which also
+means registering that host in the Muse connection. This path is
+untested — reports welcome.
+
+## Security
+
+- The PAT grants control over the devices on your LG account. Treat it
+  like a password: it belongs in Muse's secure vault (or, for local
+  debugging, in a shell environment variable) — never in chat, code, or
+  git history.
+- **Revoking is instant**: delete the token at
+  <https://connect-pat.lgthinq.com> and access is cut immediately,
+  without touching your LG account or the app.
+- Authenticated requests refuse redirects, and LG errors come back
+  structured (`codigo`, `mensagem`, `http_status`).
+- The `x-api-key` value in the code is LG's fixed, publicly documented
+  ThinQ Connect client key — on its own it accesses no account. If LG
+  ever rotates it, override with `LG_THINQ_API_KEY`.
+
+## Limits
+
+- **Cloud only**, as described above; no local/LAN control exists.
+- **Model variance**: available modes, fan speeds and properties differ
+  per model and firmware. `perfil` tells you what yours exposes.
+- **Rate limits**: the API meters calls. Don't poll status in a tight
+  loop, and read the current state before retrying a control command.
+- **Not yet validated on real hardware** (see Status). Payloads follow
+  LG's official docs and SDK; the first real-account run may surface
+  model-specific quirks.
+
+## Tests
+
+Full mock suite — no network, no token:
 
 ```bash
 python3 -m unittest discover -s tests -v
 python3 -m py_compile bin/lg_thinq.py tests/test_lg_thinq.py
 ```
 
-Cobrem montagem dos payloads, parsing do estado (incl. filtro restante),
-headers, desembrulho da resposta, erro estruturado da LG e recusa de redirect.
+They cover control-payload building, state parsing (including filter
+life), headers, response unwrapping, structured LG errors and redirect
+refusal.
 
-## Limites e segurança
+## API notes
 
-- **Nuvem apenas**: depende da internet e do serviço da LG; mudanças feitas no
-  controle/app aparecem na próxima leitura de status (polling).
-- **Rate limit**: a API limita chamadas; não fique consultando status em loop
-  apertado.
-- **Revogação**: apague o token em <https://connect-pat.lgthinq.com> e o
-  acesso corta na hora, sem mexer na conta LG nem no app.
-- O PAT dá controle sobre os aparelhos da conta — trate como senha: só no
-  cofre do Muse (ou, em teste local, em variável de ambiente da sessão).
-- A `x-api-key` no código é a chave pública fixa documentada da ThinQ Connect;
-  ela sozinha não acessa conta nenhuma. Se a LG rotacionar, sobrescreva com
-  `LG_THINQ_API_KEY`.
+- Base (Americas): `https://api-aic.lgthinq.com`
+- Endpoints: `GET /devices`, `GET /devices/{id}/profile`,
+  `GET /devices/{id}/state`, `POST /devices/{id}/control` with body
+  `{"<resource>": {"<property>": <value>}}`
+- Headers on every request: `Authorization: Bearer <PAT>`,
+  `x-country: BR`, `x-client-id` (stable UUID), `x-message-id` (fresh per
+  call), `x-api-key` (public client key), `x-service-phase: OP`, and
+  `x-conditional-control: true` on control calls.
 
-## Fontes
+| Action | Payload |
+| --- | --- |
+| Power | `{"operation": {"airConOperationMode": "POWER_ON" \| "POWER_OFF"}}` |
+| Mode | `{"airConJobMode": {"currentJobMode": "COOL" \| "AIR_DRY" \| "FAN" \| "HEAT" \| "AUTO" \| "AIR_CLEAN"}}` |
+| Temperature | `{"temperature": {"targetTemperature": 22, "unit": "C"}}` |
+| Fan | `{"airFlow": {"windStrength": "AUTO" \| "SLOW" \| "LOW" \| "MID" \| "HIGH" \| "POWER"}}` |
+| Eco | `{"powerSave": {"powerSaveEnabled": true \| false}}` |
 
-- LG ThinQ Connect (docs oficiais): <https://smartsolution.developer.lge.com/en/apiManage/thinq_connect>
-- Portal do PAT: <https://connect-pat.lgthinq.com>
-- SDK oficial Python (`thinqconnect`, propriedades do `DEVICE_AIR_CONDITIONER`): <https://pypi.org/project/thinqconnect/>
-- Home Assistant — integração LG ThinQ (escopos do PAT): <https://www.home-assistant.io/integrations/lg_thinq>
-- Harness GEM — driver LG ThinQ Connect (headers, endpoints, modos/velocidades): <https://docs.harnessautomation.com/gem/admin/drivers/lg_thinq>
+## Contributing
+
+Issues and pull requests are welcome — especially reports from other AC
+models and other countries, since that's exactly what hasn't been tested
+yet. If something fails, include the command you ran and the structured
+error JSON (**never** your PAT or device id).
+
+## Sources
+
+- LG ThinQ Connect official docs: <https://smartsolution.developer.lge.com/en/apiManage/thinq_connect>
+- PAT portal: <https://connect-pat.lgthinq.com>
+- Official Python SDK (`thinqconnect`): <https://pypi.org/project/thinqconnect/>
+- Home Assistant LG ThinQ integration (PAT scopes): <https://www.home-assistant.io/integrations/lg_thinq>
+
+## License
+
+[MIT](LICENSE)
