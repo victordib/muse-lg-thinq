@@ -159,10 +159,16 @@ def parse_status(state: dict) -> dict:
     operation = get("operation", "airConOperationMode")
     filter_info = state.get("filterInfo") if isinstance(state.get("filterInfo"), dict) else {}
     used = filter_info.get("usedTime")
-    lifetime = filter_info.get("filterLifetime")
+    # No aparelho validado (RAC_056905_WW), filterLifetime é o restante em
+    # horas, não a vida útil total: usedTime=628 e filterLifetime=92, com o
+    # app exibindo ~95h restantes. Vida útil total = usado + restante.
+    remaining = filter_info.get("filterLifetime")
+    lifetime = None
+    if isinstance(used, (int, float)) and isinstance(remaining, (int, float)):
+        lifetime = used + remaining
     remain_percent = filter_info.get("filterRemainPercent")
-    if remain_percent is None and isinstance(used, (int, float)) and isinstance(lifetime, (int, float)) and lifetime:
-        remain_percent = round(max(0.0, 100.0 * (1 - used / lifetime)), 1)
+    if remain_percent is None and lifetime:
+        remain_percent = round(max(0.0, 100.0 * remaining / lifetime), 1)
 
     return {
         "ligado": (operation == "POWER_ON") if operation else None,
@@ -173,6 +179,7 @@ def parse_status(state: dict) -> dict:
         "ventilador": get("airFlow", "windStrength"),
         "eco": get("powerSave", "powerSaveEnabled"),
         "filtro_usado_h": used,
+        "filtro_restante_h": remaining,
         "filtro_vida_util_h": lifetime,
         "filtro_restante_percent": remain_percent,
         "sleep_timer": get("sleepTimer", "relativeStopTimer"),

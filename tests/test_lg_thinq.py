@@ -93,7 +93,9 @@ class ParseTests(unittest.TestCase):
     STATE = {
         "airConJobMode": {"currentJobMode": "COOL"},
         "airFlow": {"windStrength": "HIGH"},
-        "filterInfo": {"filterLifetime": 625, "usedTime": 530},
+        # filterLifetime = horas restantes (validado em aparelho real:
+        # 628 usadas + 92 restantes = 720 de vida útil).
+        "filterInfo": {"filterLifetime": 92, "usedTime": 628},
         "operation": {"airConOperationMode": "POWER_ON"},
         "powerSave": {"powerSaveEnabled": False},
         "sleepTimer": {"relativeStopTimer": "UNSET"},
@@ -112,7 +114,10 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(status["temperatura_alvo"], 18)
         self.assertEqual(status["ventilador"], "HIGH")
         self.assertFalse(status["eco"])
-        self.assertEqual(status["filtro_restante_percent"], 15.2)
+        self.assertEqual(status["filtro_usado_h"], 628)
+        self.assertEqual(status["filtro_restante_h"], 92)
+        self.assertEqual(status["filtro_vida_util_h"], 720)
+        self.assertEqual(status["filtro_restante_percent"], 12.8)
 
     def test_parse_status_minimo(self):
         status = lg.parse_status({"operation": {"airConOperationMode": "POWER_OFF"}})
