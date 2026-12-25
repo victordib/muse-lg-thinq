@@ -58,7 +58,7 @@ python3 ~/workspace/muse-lg-thinq/bin/lg_thinq.py eco <device_id> on|off
 ```
 
 - Saída JSON; `status` devolve ligado, modo, temperatura atual/alvo,
-  ventilador, eco, filtro (usado/vida útil/restante %) e o estado bruto.
+  ventilador, eco, filtro (usado/restante h/vida útil derivada/restante %; filterLifetime é o restante em horas no modelo validado) e o estado bruto.
 - Primeira chamada após conectar: `dispositivos` (leitura inofensiva) e
   conferir o `device_id` do ar; só depois comandos de controle.
 - Modos/velocidades variam por modelo; conferir em `perfil`. Comando para

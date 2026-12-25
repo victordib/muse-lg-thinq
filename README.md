@@ -12,11 +12,14 @@ turn the AC on or off, change the target temperature, mode
 (cool / dry / fan / heat / auto / air-clean), fan speed and eco mode, and
 keep an eye on the filter's remaining life.
 
-> **Status: awaiting validation on real hardware.** The code is complete
-> and covered by mock tests, but it has not yet been run against a real LG
-> account — that first real-device test is still pending. Treat it as
-> experimental until then. No command has been sent to a physical unit by
-> this project so far.
+> **Status: validated on real hardware.** On 2026-12-25 this project was
+> run against a real LG account in Brazil with an LG air conditioner
+> (model `RAC_056905_WW`): device discovery, status reading and a target
+> temperature change (21 °C → 18 °C, confirmed by a follow-up status read)
+> all worked through the official ThinQ Connect API. Other commands
+> (power, mode, fan, eco) are implemented and mock-tested but have not yet
+> been exercised on physical hardware, and other models may expose
+> different properties — check `perfil` for yours.
 
 ## How it works
 
@@ -179,9 +182,16 @@ untested — reports welcome.
   per model and firmware. `perfil` tells you what yours exposes.
 - **Rate limits**: the API meters calls. Don't poll status in a tight
   loop, and read the current state before retrying a control command.
-- **Not yet validated on real hardware** (see Status). Payloads follow
-  LG's official docs and SDK; the first real-account run may surface
-  model-specific quirks.
+- **Validated on one model so far** (see Status): discovery, status and
+  temperature control on an `RAC_056905_WW` in Brazil. Power, mode, fan
+  and eco commands follow LG's official docs and SDK and are mock-tested,
+  but are not yet hardware-tested; other models may surface quirks.
+- **Filter fields**: in the validated unit's state, `filterInfo` reported
+  `usedTime` (hours used) and `filterLifetime` as *remaining* hours
+  (628 used + 92 remaining), matching the app's remaining-hours display.
+  The helper therefore reports remaining hours and derives total life and
+  remaining percent from those two numbers. If your model reports these
+  fields differently, the raw state is always included in `status` output.
 
 ## Tests
 

@@ -12,11 +12,15 @@ atual, ligar e desligar o ar, mudar a temperatura alvo, o modo
 (frio / seco / ventilador / aquecer / auto / purificar), a velocidade do
 ventilador e o modo eco, e ainda vigiar o tempo restante do filtro.
 
-> **Estado: aguardando validação em aparelho real.** O código está
-> completo e coberto por testes com mock, mas ainda não rodou contra uma
-> conta LG de verdade — esse primeiro teste no aparelho real ainda está
-> pendente. Trate como experimental até lá. Nenhum comando foi enviado a
-> um aparelho físico por este projeto até o momento.
+> **Estado: validado em aparelho real.** Em 2026-12-25 este projeto rodou
+> contra uma conta LG de verdade no Brasil, com um ar-condicionado LG
+> (modelo `RAC_056905_WW`): descoberta do aparelho, leitura de status e
+> mudança de temperatura alvo (21 °C → 18 °C, confirmada por leitura de
+> status em seguida) funcionaram pela API oficial ThinQ Connect. Os outros
+> comandos (ligar/desligar, modo, ventilador, eco) estão implementados e
+> cobertos por testes com mock, mas ainda não foram exercitados em
+> hardware físico, e outros modelos podem expor propriedades diferentes —
+> confira com `perfil` no seu.
 
 ## Como funciona
 
@@ -178,9 +182,18 @@ foi testado — relatos são bem-vindos.
   mudam conforme modelo e firmware. O `perfil` mostra o que o seu expõe.
 - **Rate limit**: a API limita as chamadas. Não fique consultando status
   em loop apertado e leia o estado atual antes de repetir um comando.
-- **Ainda não validado em aparelho real** (veja Estado). Os payloads
-  seguem a documentação e o SDK oficiais da LG; a primeira execução numa
-  conta real pode revelar particularidades do modelo.
+- **Validado em um modelo até agora** (veja Estado): descoberta, status e
+  controle de temperatura num `RAC_056905_WW` no Brasil. Os comandos de
+  ligar/desligar, modo, ventilador e eco seguem a documentação e o SDK
+  oficiais da LG e têm testes com mock, mas ainda não foram testados em
+  hardware; outros modelos podem revelar particularidades.
+- **Campos do filtro**: no estado do aparelho validado, `filterInfo`
+  reportou `usedTime` (horas usadas) e `filterLifetime` como horas
+  *restantes* (628 usadas + 92 restantes), batendo com o restante exibido
+  no app. O helper, portanto, reporta as horas restantes e deriva a vida
+  útil total e o percentual restante desses dois números. Se o seu modelo
+  reportar esses campos de outro jeito, o estado bruto sempre acompanha a
+  saída do `status`.
 
 ## Testes
 
