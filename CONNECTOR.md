@@ -1,8 +1,8 @@
 # LG ThinQ (custom.lg-thinq)
 
-- `custom.lg-thinq` conecta o Muse ao ar-condicionado LG do Victor pela API
+- `custom.lg-thinq` conecta o Muse ao ar-condicionado LG do usuário pela API
   oficial ThinQ Connect (nuvem LG, região Américas). Autentica com o Personal
-  Access Token (PAT) da conta LG dele, registrado no cofre do Muse como
+  Access Token (PAT) da conta LG do usuário, registrado no cofre do Muse como
   `api_key` em `Authorization: Bearer`, somente para `api-aic.lgthinq.com`.
 - Helper: `bin/lg_thinq.py` neste repositório (cópia de trabalho em
   `~/workspace/muse-lg-thinq/bin/lg_thinq.py`). Somente biblioteca padrão.
@@ -23,7 +23,7 @@ Registro da conexão customizada (fluxo seguro, nunca pedir o PAT no chat):
 }
 ```
 
-O Victor cria o PAT em https://connect-pat.lgthinq.com com a conta LG do app
+O usuário cria o PAT em https://connect-pat.lgthinq.com com a conta LG do app
 ThinQ, escopos: view all devices, view all device statuses, all device
 control rights (event/push/energy opcionais). Passo a passo no README.
 

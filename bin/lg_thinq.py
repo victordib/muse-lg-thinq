@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Helper LG ThinQ Connect para a Sônia (Muse).
+"""Helper LG ThinQ Connect para o Muse.
 
 Controla ar-condicionado LG pela API oficial ThinQ Connect (nuvem LG),
 autenticado com Personal Access Token (PAT).
@@ -128,7 +128,7 @@ def payload_eco(on: bool) -> dict:
 # ------------------------------------------------------------------- parse
 
 def parse_status(state: dict) -> dict:
-    """Achata o documento de estado do AC nos campos que a Sônia usa.
+    """Achata o documento de estado do AC nos campos que o Muse usa.
 
     Tolera campos ausentes (variam por modelo) e devolve None no lugar.
     """
